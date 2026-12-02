@@ -24,6 +24,7 @@ const ENDPOINTS = {
   UPLOADPATIENTSCSV: '/patients/uploadcsv/',
   PATIENTPROGRESS: '/patients/get-all-communication-status-for-patient/',
   DOWNLOADPATIENTSNOTONWHATSAPP: '/patients/download_not_on_whatsapp_patients_text_file/',
+  DOWNLOAD_NO_TIMESLOTS: '/patients/download-no-timeslots/',
   GET_CAMPAIGNS: '/patients/campaigns/'
 };
 
@@ -162,6 +163,9 @@ class PatientService extends ApiService {
   }
   postDownloadPatientsNotOnWhatsapp = (formData) => {
     return this.apiClient.post(ENDPOINTS.DOWNLOADPATIENTSNOTONWHATSAPP, formData)
+  }
+  downloadPatientsNoTimeslots = () => {
+    return this.apiClient.get(ENDPOINTS.DOWNLOAD_NO_TIMESLOTS)
   }
 
   getOrganizationCampaigns = () => {

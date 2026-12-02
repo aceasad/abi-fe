@@ -6,6 +6,7 @@ import {
   Table,
   Input,
   Button,
+  Dropdown,
   Menu,
   message,
   Space,
@@ -25,6 +26,7 @@ import {
   PlusOutlined,
   UploadOutlined,
   DownloadOutlined,
+  DownOutlined,
   UserOutlined,
   PhoneOutlined,
   CalendarOutlined,
@@ -60,8 +62,9 @@ const PatientList = ({ showCreate, updatePatient, showPreview }) => {
   const dispatch = useDispatch();
   const screens = utils.getBreakPoint(useBreakpoint());
   const isMobile = !screens.includes('lg');
-  const { PASProvider, billing_enabled: userBillingEnabled } = useSelector((state) => state.auth.user || {});
+  const { PASProvider, isPasIntegrated, billing_enabled: userBillingEnabled } = useSelector((state) => state.auth.user || {});
   const pasProvider = PASProvider?.toLowerCase();
+  const showNoTimeslotsExport = Boolean(isPasIntegrated) || pasProvider === 'internal';
   const showPatientLocation = pasProvider === 'medbridge' || pasProvider === 'internal';
   const showPatientLocationFilter = pasProvider !== 'emis';
   const clinic = useSelector(makeSelectClinic());
@@ -130,32 +133,58 @@ const PatientList = ({ showCreate, updatePatient, showPreview }) => {
   };
 
   // Callback to set upload completion status
+  const saveDownload = (data, filename, type) => {
+    const blob = new Blob([data], { type });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  };
+
   const downloadNotOnWhatsapp = async () => {
     try {
       const res = await patientService.postDownloadPatientsNotOnWhatsapp();
-
-      // Create blob from the response data
-      const blob = new Blob([res.data], { type: 'text/plain' });
-
-      // Create a temporary URL for the blob
-      const url = window.URL.createObjectURL(blob);
-
-      // Create temporary link element
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', 'patients_not_on_whatsapp.txt');
-
-      // Append link to body, click it, and remove it
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      // Clean up the URL
-      window.URL.revokeObjectURL(url);
+      saveDownload(res.data, 'patients_not_on_whatsapp.txt', 'text/plain');
     } catch (error) {
       message.error('Failed to download');
     }
   };
+
+  const downloadNoTimeslots = async () => {
+    try {
+      const res = await patientService.downloadPatientsNoTimeslots();
+      if (res.status === 204) {
+        message.info('No patients are waiting on timeslots');
+        return;
+      }
+      saveDownload(res.data, 'patients_no_appointment_timeslots.csv', 'text/csv');
+    } catch (error) {
+      if (error?.response?.status === 204) {
+        message.info('No patients are waiting on timeslots');
+        return;
+      }
+      message.error('Failed to download');
+    }
+  };
+
+  const exportMenuItems = [
+    {
+      key: 'unsuccessful-invites',
+      label: 'Unsuccessful invites',
+      onClick: downloadNotOnWhatsapp,
+    },
+    ...(showNoTimeslotsExport
+      ? [{
+          key: 'no-timeslots',
+          label: 'No appointment timeslots',
+          onClick: downloadNoTimeslots,
+        }]
+      : []),
+  ];
   const tableColumns = [
     {
       title: "First name",
@@ -378,16 +407,11 @@ const PatientList = ({ showCreate, updatePatient, showPreview }) => {
             </Tooltip>
             <UploaderPatient onUploadComplete={handleUploadCompletion} />
             {billingEnabled && <CopayBulkPayment />}
-            <Tooltip title={"Unsuccessful Invites"}>
-              <Button
-                onClick={downloadNotOnWhatsapp}
-                type="primary"
-                icon={<DownloadOutlined />}
-                size="small"
-              >
-                Export
+            <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
+              <Button type="primary" icon={<DownloadOutlined />} size="small">
+                Export <DownOutlined />
               </Button>
-            </Tooltip>
+            </Dropdown>
           </Space>
         </div>
       ) : (
@@ -425,9 +449,11 @@ const PatientList = ({ showCreate, updatePatient, showPreview }) => {
                 </Button>
                 <UploaderPatient onUploadComplete={handleUploadCompletion} />
                 {billingEnabled && <CopayBulkPayment />}
-                <Button onClick={downloadNotOnWhatsapp} type="primary">
-                  {"Unsuccessful Invites"}
-                </Button>
+                <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
+                  <Button type="primary">
+                    Export <DownOutlined />
+                  </Button>
+                </Dropdown>
               </Space>
             </Col>
           </Row>
